@@ -1,0 +1,934 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>BRONZE DIGITAL SCORING - Panel Juri</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/js/all.min.js"></script>
+    
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Montserrat:wght@400;600;700;800&display=swap');
+        * {
+            -webkit-tap-highlight-color: transparent;
+            -webkit-user-select: none;
+            user-select: none;
+            touch-action: manipulation;
+        }
+        body { font-family: 'Montserrat', sans-serif; background-color: #f8fafc; color: #1e293b; margin: 0; height: 100vh; width: 100vw; overflow: hidden; }
+        
+        .screen { display: none; height: 100vh; width: 100vw; flex-direction: column; position: absolute; top: 0; left: 0; background: #f8fafc; }
+        .screen.active { display: flex; }
+
+        .sudut-merah-bg { background-color: #ef4444; color: white; }
+        .sudut-biru-bg { background-color: #3b82f6; color: white; }
+
+        .modal-overlay { position: fixed; inset: 0; background: rgba(15, 23, 42, 0.9); z-index: 10000; display: none; align-items: center; justify-content: center; padding: 20px; backdrop-filter: blur(4px); }
+        .modal-overlay.active { display: flex; }
+        
+        .circle-vote { width: 70px; height: 70px; border-radius: 50%; display: flex; flex-direction: column; align-items: center; justify-content: center; font-weight: 900; color: white; border: 4px solid rgba(0,0,0,0.1); border-bottom-width: 6px; position: relative; top: 0; transition: all 0.2s; font-size: 8px; text-transform: uppercase; margin: 0 auto; }
+        .circle-active { border: 6px solid #1e293b !important; box-shadow: 0 0 25px rgba(0,0,0,0.4); transform: scale(1.1); }
+        .jr-vote-locked { pointer-events: none; opacity: 0.6; }
+        .jr-vote-selected { opacity: 1 !important; }
+
+        .jr-hit-btn { transition: all 0.05s; cursor: pointer; }
+        .jr-hit-btn:active { background-color: #fbbf24 !important; color: #000 !important; box-shadow: 0 0 30px #fbbf24 !important; transform: scale(0.95); }
+        .jr-hit-btn-off { background-color: #64748b !important; opacity: 0.5 !important; pointer-events: none !important; border-bottom: none !important; }
+
+        .juri-lamp { width: 10px; height: 10px; border-radius: 50%; display: inline-block; margin-left: 5px; border: 1px solid rgba(0,0,0,0.1); }
+        .juri-lamp-red { background-color: #ef4444; box-shadow: 0 0 5px #ef4444; }
+        .juri-lamp-green { background-color: #10b981; box-shadow: 0 0 5px #10b981; }
+
+        .btn-rotate-mini { width: 28px; height: 28px; background: rgba(255,255,255,0.1); color: white; border-radius: 6px; display: flex; align-items: center; justify-content: center; font-size: 12px; border: 1px solid rgba(255,255,255,0.2); transition: background 0.2s; }
+        .btn-rotate-mini:active { transform: scale(0.9); }
+
+        @keyframes slideInDown { from { transform: translate3d(0, -100%, 0); visibility: visible; } to { transform: translate3d(0, 0, 0); } }
+        .juri-alert-ani { animation: slideInDown 0.5s ease-out; }
+
+        /* Custom Scrollbar */
+        .custom-scrollbar::-webkit-scrollbar { width: 4px; height: 4px; }
+        .custom-scrollbar::-webkit-scrollbar-track { background: rgba(0,0,0,0.1); border-radius: 4px; }
+        .custom-scrollbar::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.2); border-radius: 4px; }
+    </style>
+</head>
+<body>
+
+    <!-- JURI SELECTION -->
+    <div id="screen-juri-select" class="screen p-8 justify-center items-center">
+        <div id="juri-alert-box" class="fixed top-10 left-0 right-0 z-[60000] flex justify-center pointer-events-none opacity-0 transition-opacity">
+            <div class="bg-red-600 text-white px-8 py-4 rounded-full font-black uppercase text-xs shadow-2xl juri-alert-ani flex items-center gap-3">
+                <i class="fas fa-exclamation-triangle"></i> <span id="juri-alert-text">JURI SUDAH MASUK</span>
+            </div>
+        </div>
+        <div class="mb-8 text-center">
+            <h2 class="text-2xl font-black uppercase text-blue-600 italic">Panel Penilaian Juri <span id="sel-mat-badge" class="hidden bg-amber-400 text-slate-900 px-2 py-0.5 rounded text-xs not-italic ml-1"></span></h2>
+            <p id="conn-badge" class="text-[10px] font-bold text-slate-400 uppercase mt-2">Menghubungkan ke server...</p>
+        </div>
+        <div class="grid grid-cols-1 gap-4 w-full max-w-xs">
+            <button onclick="initJuri(1)" class="p-6 bg-white border-2 border-blue-500 rounded-3xl font-black text-blue-600 shadow-lg text-lg uppercase italic flex items-center justify-center gap-4 active:scale-95 transition-transform">Juri 1 <div id="select-lamp-j1" class="juri-lamp juri-lamp-red"></div></button>
+            <button onclick="initJuri(2)" class="p-6 bg-white border-2 border-blue-500 rounded-3xl font-black text-blue-600 shadow-lg text-lg uppercase italic flex items-center justify-center gap-4 active:scale-95 transition-transform">Juri 2 <div id="select-lamp-j2" class="juri-lamp juri-lamp-red"></div></button>
+            <button onclick="initJuri(3)" class="p-6 bg-white border-2 border-blue-500 rounded-3xl font-black text-blue-600 shadow-lg text-lg uppercase italic flex items-center justify-center gap-4 active:scale-95 transition-transform">Juri 3 <div id="select-lamp-j3" class="juri-lamp juri-lamp-red"></div></button>
+        </div>
+        <button onclick="window.location.href='index.html'" class="mt-8 text-slate-400 font-bold uppercase text-[10px] tracking-widest"><i class="fas fa-arrow-left mr-2"></i> KEMBALI KE MENU UTAMA</button>
+    </div>
+
+    <!-- JURI PANEL -->
+    <div id="screen-juri" class="screen bg-slate-900">
+        
+        <!-- BANNER OFFLINE -->
+        <div id="jr-offline-banner" class="hidden bg-rose-600 text-white text-center py-1.5 px-3 text-[10px] font-black uppercase tracking-widest animate-pulse z-50">
+            <i class="fas fa-wifi mr-1"></i> KONEKSI TERPUTUS — MENYAMBUNG ULANG KE SERVER...
+        </div>
+
+        <!-- MODAL VAR -->
+        <div id="jr-var-overlay" class="modal-overlay">
+            <div class="bg-white rounded-[3rem] p-8 w-full max-w-md shadow-2xl border-4 border-blue-500 text-center relative overflow-hidden">
+                <div class="absolute top-0 left-0 right-0 h-2 bg-blue-500"></div>
+                <h3 class="font-black text-blue-600 italic text-xl mb-1">V A R</h3>
+                <p id="jr-var-header" class="text-[9px] font-black text-slate-400 uppercase tracking-widest mb-4 border-b border-slate-100 pb-2">---</p>
+                <div class="flex justify-between items-center mb-6 px-2 gap-2">
+                    <div class="flex-1">
+                        <p id="jr-var-b-name" class="text-blue-600 font-black text-[12px] uppercase leading-tight mb-1 truncate">---</p>
+                        <p id="jr-var-b-kont" class="text-blue-400 font-bold text-[8px] uppercase italic truncate">---</p>
+                    </div>
+                    <div class="font-black text-slate-300 italic text-xs">VS</div>
+                    <div class="flex-1">
+                        <p id="jr-var-m-name" class="text-red-600 font-black text-[12px] uppercase leading-tight mb-1 truncate">---</p>
+                        <p id="jr-var-m-kont" class="text-red-400 font-bold text-[8px] uppercase italic truncate">---</p>
+                    </div>
+                </div>
+                <div id="jr-vote-container" class="grid grid-cols-3 gap-4 w-full">
+                    <button id="jr-vote-biru" onclick="sendVarVote('biru')" class="circle-vote bg-blue-600 active:scale-95 shadow-lg border-4 border-blue-100"><i class="fas fa-check text-xl mb-1"></i>BIRU</button>
+                    <button id="jr-vote-merah" onclick="sendVarVote('merah')" class="circle-vote bg-red-600 active:scale-95 shadow-lg border-4 border-red-100"><i class="fas fa-check text-xl mb-1"></i>MERAH</button>
+                    <button id="jr-vote-kuning" onclick="sendVarVote('kuning')" class="circle-vote bg-yellow-500 active:scale-95 shadow-lg border-4 border-yellow-100"><i class="fas fa-times text-xl mb-1"></i>INVALID</button>
+                </div>
+                <div id="jr-var-status" class="hidden mt-5 py-2 px-4 rounded-xl font-black text-[11px] uppercase tracking-wider"></div>
+                <p class="mt-4 text-[7px] font-black text-slate-400 uppercase italic">*Pilihan akan terkunci setelah diklik</p>
+            </div>
+        </div>
+        
+        <!-- Header Top -->
+        <div class="p-3 flex justify-between items-center border-b border-white/10 bg-slate-800">
+            <div class="flex items-center gap-2">
+                <button onclick="exitJuri()" class="text-[9px] font-black text-white bg-red-600 px-4 py-2 rounded-lg shadow-md uppercase italic active:scale-95">EXIT</button>
+                <span class="inline-flex items-center gap-1 px-2 py-1 rounded-full bg-slate-900/70 border border-white/10 text-[8px] font-black uppercase text-slate-300">
+                    <span id="jr-conn-dot" class="w-2 h-2 rounded-full bg-amber-400"></span>
+                    <span id="jr-conn-text" class="hidden sm:inline">SYNC</span>
+                </span>
+            </div>
+            <div class="text-center flex-1 mx-2 flex items-center justify-center gap-3">
+                <!-- Tombol Landscape/Fullscreen -->
+                <button onclick="toggleLandscape()" class="btn-rotate-mini bg-slate-700 hover:bg-slate-600 shadow-md" title="Toggle Layar Penuh">
+                    <i class="fas fa-expand"></i>
+                </button>
+                <div class="flex flex-col text-left">
+                    <span class="flex items-center gap-1.5">
+                        <span id="jr-role-name" class="text-[14px] font-black text-blue-400 uppercase italic tracking-wider">JURI ---</span>
+                        <span id="jr-mat-badge" class="hidden bg-amber-400 text-slate-900 px-1.5 py-0.5 rounded text-[8px] font-black"></span>
+                    </span>
+                    <span id="jr-partai-info" class="text-[8px] font-bold text-gray-300 uppercase italic">---</span>
+                </div>
+            </div>
+            <div class="flex flex-col items-end">
+                <span id="jr-timer-disp" class="text-2xl font-black text-yellow-400 font-mono leading-none">02:00</span>
+                <span id="jr-round-badge" class="text-[8px] bg-red-600 text-white px-2 rounded mt-1 font-black">BABAK 1</span>
+            </div>
+        </div>
+        
+        <!-- Main Area Sudut & Riwayat (Kolom Tengah) -->
+        <div class="flex-1 flex flex-row p-2 gap-2 overflow-hidden">
+            <!-- SUDUT BIRU -->
+            <div class="flex-1 sudut-biru-bg rounded-[2rem] p-3 md:p-4 flex flex-col border-b-8 border-blue-800 shadow-2xl relative transition-all">
+                <div class="flex flex-col items-center mb-3">
+                    <p id="jr-b-nama-full" class="text-[11px] font-black uppercase truncate w-full text-center">---</p>
+                    <p id="jr-b-kont-full" class="text-[8px] font-bold opacity-80 uppercase truncate w-full text-center">---</p>
+                </div>
+                <div class="flex-1 flex flex-col gap-3 pb-2">
+                    <button id="jr-btn-hit-b1" onclick="sendHitDirect('biru', 1)" class="jr-hit-btn flex-1 bg-white/30 rounded-3xl flex flex-col items-center justify-center shadow-lg active:bg-white active:text-blue-600 transition-all uppercase">
+                        <i class="fas fa-hand-fist text-3xl md:text-4xl mb-2"></i>
+                        <span class="text-[11px] md:text-[12px] font-black tracking-tighter">PUKULAN +1</span>
+                    </button>
+                    <button id="jr-btn-hit-b2" onclick="sendHitDirect('biru', 2)" class="jr-hit-btn flex-1 bg-white/30 rounded-3xl flex flex-col items-center justify-center shadow-lg active:bg-white active:text-blue-600 transition-all uppercase">
+                        <i class="fas fa-shoe-prints -rotate-90 text-3xl md:text-4xl mb-2"></i>
+                        <span class="text-[11px] md:text-[12px] font-black tracking-tighter">TENDANGAN +2</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- RIWAYAT TENGAH -->
+            <div class="w-[30%] min-w-[150px] max-w-[280px] bg-slate-800 rounded-[1.5rem] p-3 flex flex-col border-2 border-slate-700 shadow-inner overflow-hidden">
+                <div class="text-center font-black text-slate-300 text-[10px] md:text-[11px] uppercase tracking-widest mb-3 border-b border-slate-600 pb-2 flex items-center justify-center gap-2 flex-none">
+                    <i class="fas fa-history text-blue-400"></i> Riwayat Poin
+                </div>
+                
+                <div class="flex-1 flex flex-col gap-2 min-h-0 w-full">
+                    <!-- Babak 1 -->
+                    <div id="hist-box-0" class="bg-slate-700/40 rounded-xl p-2 flex flex-col flex-1 border border-slate-600/50 min-h-0 hidden">
+                        <div class="text-[10px] md:text-[12px] text-yellow-400 font-black text-center mb-2 bg-slate-800/80 rounded-full py-1.5 mx-2 border border-slate-600/50 shadow-sm flex-none">BABAK 1</div>
+                        <div id="hist-scroll-0" class="flex flex-row w-full text-[12px] md:text-[14px] leading-relaxed font-mono flex-1 overflow-y-auto custom-scrollbar pr-1 mt-1">
+                            <div class="w-1/2 border-r border-slate-500 pr-2 text-right break-words whitespace-normal" id="hist-mid-biru-0">-</div>
+                            <div class="w-1/2 pl-2 text-left break-words whitespace-normal" id="hist-mid-merah-0">-</div>
+                        </div>
+                    </div>
+                    <!-- Babak 2 -->
+                    <div id="hist-box-1" class="bg-slate-700/40 rounded-xl p-2 flex flex-col flex-1 border border-slate-600/50 min-h-0 hidden">
+                        <div class="text-[10px] md:text-[12px] text-yellow-400 font-black text-center mb-2 bg-slate-800/80 rounded-full py-1.5 mx-2 border border-slate-600/50 shadow-sm flex-none">BABAK 2</div>
+                        <div id="hist-scroll-1" class="flex flex-row w-full text-[12px] md:text-[14px] leading-relaxed font-mono flex-1 overflow-y-auto custom-scrollbar pr-1 mt-1">
+                            <div class="w-1/2 border-r border-slate-500 pr-2 text-right break-words whitespace-normal" id="hist-mid-biru-1">-</div>
+                            <div class="w-1/2 pl-2 text-left break-words whitespace-normal" id="hist-mid-merah-1">-</div>
+                        </div>
+                    </div>
+                    <!-- Babak 3 -->
+                    <div id="hist-box-2" class="bg-slate-700/40 rounded-xl p-2 flex flex-col flex-1 border border-slate-600/50 min-h-0 hidden">
+                        <div class="text-[10px] md:text-[12px] text-yellow-400 font-black text-center mb-2 bg-slate-800/80 rounded-full py-1.5 mx-2 border border-slate-600/50 shadow-sm flex-none">BABAK 3</div>
+                        <div id="hist-scroll-2" class="flex flex-row w-full text-[12px] md:text-[14px] leading-relaxed font-mono flex-1 overflow-y-auto custom-scrollbar pr-1 mt-1">
+                            <div class="w-1/2 border-r border-slate-500 pr-2 text-right break-words whitespace-normal" id="hist-mid-biru-2">-</div>
+                            <div class="w-1/2 pl-2 text-left break-words whitespace-normal" id="hist-mid-merah-2">-</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- SUDUT MERAH -->
+            <div class="flex-1 sudut-merah-bg rounded-[2rem] p-3 md:p-4 flex flex-col border-b-8 border-red-800 shadow-2xl relative transition-all">
+                <div class="flex flex-col items-center mb-3">
+                    <p id="jr-m-nama-full" class="text-[11px] font-black uppercase truncate w-full text-center">---</p>
+                    <p id="jr-m-kont-full" class="text-[8px] font-bold opacity-80 uppercase truncate w-full text-center">---</p>
+                </div>
+                <div class="flex-1 flex flex-col gap-3 pb-2">
+                    <button id="jr-btn-hit-m1" onclick="sendHitDirect('merah', 1)" class="jr-hit-btn flex-1 bg-white/30 rounded-3xl flex flex-col items-center justify-center shadow-lg active:bg-white active:text-red-600 transition-all uppercase">
+                        <i class="fas fa-hand-fist text-3xl md:text-4xl mb-2"></i>
+                        <span class="text-[11px] md:text-[12px] font-black tracking-tighter">PUKULAN +1</span>
+                    </button>
+                    <button id="jr-btn-hit-m2" onclick="sendHitDirect('merah', 2)" class="jr-hit-btn flex-1 bg-white/30 rounded-3xl flex flex-col items-center justify-center shadow-lg active:bg-white active:text-red-600 transition-all uppercase">
+                        <i class="fas fa-shoe-prints -rotate-90 text-3xl md:text-4xl mb-2"></i>
+                        <span class="text-[11px] md:text-[12px] font-black tracking-tighter">TENDANGAN +2</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+<script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
+    import { getDatabase, ref, set, update, onValue, increment, runTransaction, onDisconnect } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-database.js";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyBQ8GOcVjY1rzSLp57urgs5TF7wMdJc6-4",
+      authDomain: "bronze-digital-scoring-72185.firebaseapp.com",
+      databaseURL: "https://bronze-digital-scoring-72185-default-rtdb.asia-southeast1.firebasedatabase.app",
+      projectId: "bronze-digital-scoring-72185",
+      storageBucket: "bronze-digital-scoring-72185.firebasestorage.app",
+      messagingSenderId: "247597693885",
+      appId: "1:247597693885:web:f7c8aaed3c01a8178a30d4"
+    };
+
+    // Dukungan Multi-Gelanggang via URL (?gel=A / ?gel=B), default tetap 'pencak_scoring_state'
+    const urlParams = new URLSearchParams(window.location.search);
+    const matCode = (urlParams.get('gel') || '').trim().toUpperCase();
+    const DB_ROOT_PATH = matCode ? `pencak_scoring_state_${matCode}` : 'pencak_scoring_state';
+    const ROLE_STORAGE_KEY = `pencak_role_juri_${matCode || 'default'}`;
+    const SESS_STORAGE_KEY = `pencak_juri_session_${matCode || 'default'}`;
+
+    if (matCode) {
+        ['sel-mat-badge', 'jr-mat-badge'].forEach(id => {
+            const el = document.getElementById(id);
+            if (el) {
+                el.innerText = `GEL. ${matCode}`;
+                el.classList.remove('hidden');
+            }
+        });
+    }
+
+    const app = initializeApp(firebaseConfig);
+    const database = getDatabase(app);
+    const dbRef = ref(database, DB_ROOT_PATH);
+
+    // Konstanta aturan penilaian (Tempo Kejuaraan)
+    const HIT_WINDOW_MS = 1500;        // Jendela sah antar juri (< 1500 ms)
+    const SETTLE_WAIT_MS = 220;        // Jeda tunggu singkat agar juri ke-3 yang menekan hampir bersamaan bisa masuk sekaligus
+    const LATE_JOIN_WINDOW_MS = 350;   // Jendela serap juri ke-3 setelah poin disahkan (dihitung dari waktu konfirmasi)
+    const TAP_DEBOUNCE_MS = 140;       // Anti double-tap tak sengaja
+
+    window.state = {};
+    window.localJuri = parseInt(localStorage.getItem(ROLE_STORAGE_KEY) || '0', 10) || 0;
+
+    // Session ID unik per perangkat untuk mencegah bentrok login juri
+    let mySessionId = localStorage.getItem(SESS_STORAGE_KEY);
+    if (!mySessionId) {
+        mySessionId = 'ses_' + Math.random().toString(36).slice(2, 10) + '_' + Date.now();
+        localStorage.setItem(SESS_STORAGE_KEY, mySessionId);
+    }
+
+    let isLoggingIn = false;
+
+    // Wake Lock agar layar tablet juri tidak tidur saat pertandingan / jeda
+    let wakeLockSentinel = null;
+    async function requestWakeLock() {
+        try {
+            if ('wakeLock' in navigator && !wakeLockSentinel) {
+                wakeLockSentinel = await navigator.wakeLock.request('screen');
+                wakeLockSentinel.addEventListener('release', () => { wakeLockSentinel = null; });
+            }
+        } catch (_) {}
+    }
+    function releaseWakeLock() {
+        if (wakeLockSentinel) {
+            wakeLockSentinel.release().catch(() => {});
+            wakeLockSentinel = null;
+        }
+    }
+    document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible' && window.localJuri > 0) {
+            requestWakeLock();
+        }
+    });
+
+    // Sinkronisasi waktu dengan server Firebase
+    let serverTimeOffset = 0;
+    let isConnected = false;
+    onValue(ref(database, '.info/serverTimeOffset'), (snap) => {
+        serverTimeOffset = snap.val() || 0;
+    });
+    function serverNow() {
+        return Date.now() + serverTimeOffset;
+    }
+
+    // Monitor koneksi di halaman pilih juri & layar utama juri
+    onValue(ref(database, '.info/connected'), (snap) => {
+        isConnected = !!snap.val();
+
+        const badge = document.getElementById('conn-badge');
+        if (badge) {
+            badge.innerText = isConnected ? 'Terhubung ke Server Scoring' : 'Koneksi Terputus - Menyambung ulang...';
+            badge.className = isConnected
+                ? 'text-[10px] font-bold text-emerald-500 uppercase mt-2'
+                : 'text-[10px] font-bold text-red-500 uppercase mt-2';
+        }
+
+        const jrDot = document.getElementById('jr-conn-dot');
+        const jrText = document.getElementById('jr-conn-text');
+        const jrBanner = document.getElementById('jr-offline-banner');
+        if (jrDot) {
+            jrDot.className = isConnected
+                ? 'w-2 h-2 rounded-full bg-emerald-400 shadow-[0_0_6px_#34d399]'
+                : 'w-2 h-2 rounded-full bg-rose-500 animate-ping';
+        }
+        if (jrText) jrText.innerText = isConnected ? 'ONLINE' : 'OFFLINE';
+        if (jrBanner) jrBanner.classList.toggle('hidden', isConnected);
+
+        if (isConnected && window.localJuri > 0 && !isLoggingIn) {
+            attachDisconnectHooks(window.localJuri);
+        }
+    });
+
+    function attachDisconnectHooks(n) {
+        const statusRef = ref(database, `${DB_ROOT_PATH}/juriStatus/j${n}`);
+        const sessRef = ref(database, `${DB_ROOT_PATH}/juriSession/j${n}`);
+        onDisconnect(statusRef).set(false);
+        onDisconnect(sessRef).set(null);
+    }
+
+    function cancelDisconnectHooks(n) {
+        const statusRef = ref(database, `${DB_ROOT_PATH}/juriStatus/j${n}`);
+        const sessRef = ref(database, `${DB_ROOT_PATH}/juriSession/j${n}`);
+        onDisconnect(statusRef).cancel();
+        onDisconnect(sessRef).cancel();
+    }
+
+    if (window.localJuri && window.localJuri != 0) {
+        document.getElementById('screen-juri').classList.add('active');
+        requestWakeLock();
+    } else {
+        document.getElementById('screen-juri-select').classList.add('active');
+    }
+
+    window.broadcast = function(path = "", value = null) {
+        if (path !== "") {
+            const specificRef = ref(database, `${DB_ROOT_PATH}/${path}`);
+            return set(specificRef, value);
+        } else {
+            return set(dbRef, window.state);
+        }
+    };
+
+    function showSelectAlert(msg) {
+        const alertBox = document.getElementById('juri-alert-box');
+        const alertText = document.getElementById('juri-alert-text');
+        if (alertText) alertText.innerText = msg;
+        if (alertBox) {
+            alertBox.style.opacity = '1';
+            setTimeout(() => { alertBox.style.opacity = '0'; }, 3000);
+        }
+    }
+
+    function toEntriesSafe(val) {
+        if (!val) return [];
+        if (Array.isArray(val)) {
+            return val
+                .map((item, idx) => [String(idx), item])
+                .filter(([, item]) => item !== undefined && item !== null);
+        }
+        if (typeof val === 'object') {
+            return Object.keys(val)
+                .sort((a, b) => Number(a) - Number(b))
+                .map(k => [k, val[k]])
+                .filter(([, item]) => item !== undefined && item !== null);
+        }
+        return [];
+    }
+
+    function getMaxNumericKeyPlusOne(val) {
+        if (!val) return 0;
+        if (Array.isArray(val)) return val.length;
+        if (typeof val === 'object') {
+            const nums = Object.keys(val).map(k => Number(k)).filter(n => !isNaN(n));
+            return nums.length ? Math.max(...nums) + 1 : 0;
+        }
+        return 0;
+    }
+
+    function matchesLateThirdJudge(lastConf, juriKey, tapTime, babakIdx) {
+        return !!(
+            lastConf &&
+            lastConf.babak === babakIdx &&
+            Array.isArray(lastConf.jks) &&
+            !lastConf.jks.includes(juriKey) &&
+            (tapTime - lastConf.time >= -150) &&
+            (tapTime - lastConf.time < LATE_JOIN_WINDOW_MS) &&
+            (tapTime - lastConf.firstTime >= 0) &&
+            (tapTime - lastConf.firstTime < HIT_WINDOW_MS)
+        );
+    }
+
+    // Pelacak lokal
+    const settleTimers = {};
+    const processedClusters = new Set();
+    const lastTapByButton = {};
+    const localHistNextIdx = {};
+    let lastSeenBabak = null;
+
+    function clearAllSettleTimers() {
+        Object.keys(settleTimers).forEach(k => {
+            clearTimeout(settleTimers[k]);
+            delete settleTimers[k];
+        });
+    }
+
+    function clearOwnBuffers() {
+        if (!window.localJuri) return;
+        const juriKey = 'j' + window.localJuri;
+        const clearUpdates = {};
+        let needClear = false;
+        ['biru', 'merah'].forEach(sudut => {
+            ['v1', 'v2'].forEach(valKey => {
+                if (window.state?.buffer?.[sudut]?.[valKey]?.[juriKey] > 0) {
+                    clearUpdates[`buffer/${sudut}/${valKey}/${juriKey}`] = 0;
+                    needClear = true;
+                }
+            });
+        });
+        if (needClear) update(dbRef, clearUpdates);
+    }
+
+    window.checkAllBuffers = function() {
+        if (!window.state || !window.localJuri || window.localJuri == 0) return;
+        if (!window.state.buffer) return;
+
+        const myJk = 'j' + window.localJuri;
+        const now = serverNow();
+        const babakIdx = (window.state.babak || 1) - 1;
+        const isRunning = !!window.state.isRunning;
+        let updatesToPush = {};
+        let hasUpdates = false;
+
+        ['biru', 'merah'].forEach(sudut => {
+            ['v1', 'v2'].forEach(valKey => {
+                const hits = window.state.buffer?.[sudut]?.[valKey];
+                if (!hits) return;
+
+                const value = (valKey === 'v1') ? 1 : 2;
+                const timerKey = `${sudut}_${valKey}`;
+                const lastConf = window.state?.lastConfirmed?.[sudut]?.[valKey];
+
+                // Serap mandiri jika klik juri ke-3 sempat masuk buffer sebelum konfirmasi Juri 1 & 2 tiba
+                if (hits[myJk] > 0 && matchesLateThirdJudge(lastConf, myJk, hits[myJk], babakIdx)) {
+                    const lateSig = `LATE_${sudut}_${valKey}_${babakIdx}_${myJk}_${hits[myJk]}`;
+                    if (!processedClusters.has(lateSig)) {
+                        processedClusters.add(lateSig);
+                        const histEntries = toEntriesSafe(window.state?.[sudut]?.history?.[myJk]?.[babakIdx]);
+                        for (let i = histEntries.length - 1; i >= 0; i--) {
+                            const [origKey, item] = histEntries[i];
+                            if (item && item.t === hits[myJk] && !item.s) {
+                                updatesToPush[`${sudut}/history/${myJk}/${babakIdx}/${origKey}/s`] = true;
+                                break;
+                            }
+                        }
+                        const allJks = [...lastConf.jks, myJk].sort();
+                        updatesToPush[`buffer/${sudut}/${valKey}/${myJk}`] = 0;
+                        updatesToPush[`lastConfirmed/${sudut}/${valKey}/jks`] = allJks;
+                        updatesToPush[`lastHit`] = { sudut: sudut, time: now, multiple: allJks, type: value };
+                        hasUpdates = true;
+                        return;
+                    }
+                }
+
+                // Bersihkan buffer milik sendiri yang sudah kadaluarsa
+                if (hits[myJk] > 0 && (now - hits[myJk] >= HIT_WINDOW_MS)) {
+                    updatesToPush[`buffer/${sudut}/${valKey}/${myJk}`] = 0;
+                    hasUpdates = true;
+                }
+
+                // Ambil juri dengan klik aktif dalam jendela 1500 ms
+                let activeJuries = [];
+                ['j1', 'j2', 'j3'].forEach(k => {
+                    if (hits[k] > 0 && (now - hits[k] < HIT_WINDOW_MS)) {
+                        activeJuries.push({ jk: k, t: hits[k] });
+                    }
+                });
+
+                if (activeJuries.length >= 2) {
+                    activeJuries.sort((a, b) => {
+                        if (a.t === b.t) return a.jk.localeCompare(b.jk);
+                        return a.t - b.t;
+                    });
+
+                    let cluster = [];
+                    for (let i = 0; i < activeJuries.length; i++) {
+                        cluster = [activeJuries[i]];
+                        for (let j = i + 1; j < activeJuries.length; j++) {
+                            if (activeJuries[j].t - activeJuries[i].t < HIT_WINDOW_MS) {
+                                cluster.push(activeJuries[j]);
+                            }
+                        }
+                        if (cluster.length >= 2) break;
+                    }
+
+                    if (cluster.length >= 2) {
+                        // Jika pertandingan masih berjalan dan baru 2 juri masuk, tunggu singkat 220ms untuk juri ke-3.
+                        // Jika bel baru saja berbunyi (!isRunning), langsung sahkan kluster detik terakhir tanpa menunggu lagi!
+                        if (isRunning && cluster.length === 2) {
+                            const elapsedSinceSecond = now - cluster[1].t;
+                            if (elapsedSinceSecond >= 0 && elapsedSinceSecond < SETTLE_WAIT_MS) {
+                                if (!settleTimers[timerKey]) {
+                                    settleTimers[timerKey] = setTimeout(() => {
+                                        delete settleTimers[timerKey];
+                                        window.checkAllBuffers();
+                                    }, (SETTLE_WAIT_MS - elapsedSinceSecond) + 15);
+                                }
+                                return;
+                            }
+                        }
+
+                        if (settleTimers[timerKey]) {
+                            clearTimeout(settleTimers[timerKey]);
+                            delete settleTimers[timerKey];
+                        }
+
+                        const processor = cluster[cluster.length - 1].jk;
+                        if (myJk === processor) {
+                            const clusterSig = `${sudut}_${valKey}_${babakIdx}_` + cluster.map(c => `${c.jk}:${c.t}`).join('_');
+                            if (processedClusters.has(clusterSig)) return;
+                            processedClusters.add(clusterSig);
+                            if (processedClusters.size > 60) {
+                                const firstKey = processedClusters.values().next().value;
+                                processedClusters.delete(firstKey);
+                            }
+
+                            hasUpdates = true;
+
+                            ['j1', 'j2', 'j3'].forEach(jk => {
+                                updatesToPush[`${sudut}/juri/${jk}/${babakIdx}`] = increment(value);
+                            });
+
+                            cluster.forEach(c => {
+                                const jk = c.jk;
+                                const histEntries = toEntriesSafe(window.state?.[sudut]?.history?.[jk]?.[babakIdx]);
+                                for (let i = histEntries.length - 1; i >= 0; i--) {
+                                    const [origKey, item] = histEntries[i];
+                                    if (item && item.t === c.t && !item.s) {
+                                        updatesToPush[`${sudut}/history/${jk}/${babakIdx}/${origKey}/s`] = true;
+                                        break;
+                                    }
+                                }
+                                updatesToPush[`buffer/${sudut}/${valKey}/${jk}`] = 0;
+                            });
+
+                            const freqKey = (value === 1) ? 'pukulanFreq' : 'tendanganFreq';
+                            updatesToPush[`${sudut}/${freqKey}`] = increment(1);
+
+                            const involvedJks = cluster.map(c => c.jk);
+                            updatesToPush[`lastConfirmed/${sudut}/${valKey}`] = {
+                                firstTime: cluster[0].t,
+                                time: now,
+                                jks: involvedJks,
+                                babak: babakIdx
+                            };
+
+                            updatesToPush[`lastHit`] = {
+                                sudut: sudut,
+                                time: now,
+                                multiple: involvedJks,
+                                type: value
+                            };
+
+                            if (navigator.vibrate) navigator.vibrate([30, 30, 30]);
+                        }
+                    }
+                } else {
+                    if (settleTimers[timerKey]) {
+                        clearTimeout(settleTimers[timerKey]);
+                        delete settleTimers[timerKey];
+                    }
+                }
+            });
+        });
+
+        if (hasUpdates) {
+            update(dbRef, updatesToPush);
+        }
+    };
+
+    onValue(dbRef, (snapshot) => {
+        const data = snapshot.val();
+        if (data) {
+            window.state = data;
+
+            const currentBabak = window.state.babak || 1;
+            if (lastSeenBabak !== null && lastSeenBabak !== currentBabak) {
+                clearAllSettleTimers();
+                clearOwnBuffers();
+            }
+            lastSeenBabak = currentBabak;
+
+            if (window.localJuri) {
+                const juriKey = 'j' + window.localJuri;
+                const babakIdx = currentBabak - 1;
+                ['biru', 'merah'].forEach(sudut => {
+                    const rawHist = window.state?.[sudut]?.history?.[juriKey]?.[babakIdx];
+                    const nextServerIdx = getMaxNumericKeyPlusOne(rawHist);
+                    const key = `${sudut}_${babakIdx}`;
+                    if (nextServerIdx === 0) {
+                        localHistNextIdx[key] = 0;
+                    } else {
+                        localHistNextIdx[key] = Math.max(localHistNextIdx[key] || 0, nextServerIdx);
+                    }
+                });
+            }
+
+            if (window.checkAllBuffers) window.checkAllBuffers();
+            updateUI();
+
+            if (!isLoggingIn && window.localJuri && document.getElementById('screen-juri').classList.contains('active')) {
+                const jk = 'j' + window.localJuri;
+                const statusActive = window.state.juriStatus && window.state.juriStatus[jk];
+                const remoteSession = window.state.juriSession && window.state.juriSession[jk];
+
+                if (!statusActive || (remoteSession && remoteSession !== mySessionId)) {
+                    exitJuri(true);
+                }
+            }
+        }
+    });
+
+    window.changeScreen = function(id) {
+        document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+        document.getElementById('screen-' + id).classList.add('active');
+    };
+
+    window.toggleLandscape = function() {
+        if (!document.fullscreenElement) {
+            if (document.documentElement.requestFullscreen) {
+                document.documentElement.requestFullscreen().then(() => {
+                    if (screen.orientation && screen.orientation.lock) {
+                        screen.orientation.lock('landscape').catch(() => {});
+                    }
+                }).catch(() => {});
+            }
+        } else {
+            if (document.exitFullscreen) {
+                document.exitFullscreen().catch(() => {});
+            }
+        }
+    };
+
+    window.initJuri = async function(n) {
+        if (isLoggingIn) return;
+        const jk = 'j' + n;
+        const statusRef = ref(database, `${DB_ROOT_PATH}/juriStatus/${jk}`);
+        isLoggingIn = true;
+
+        try {
+            const txResult = await runTransaction(statusRef, (current) => {
+                if (current === true) return;
+                return true;
+            });
+
+            if (!txResult.committed) {
+                isLoggingIn = false;
+                showSelectAlert(`JURI ${n} SUDAH MASUK`);
+                return;
+            }
+
+            await set(ref(database, `${DB_ROOT_PATH}/juriSession/${jk}`), mySessionId);
+            window.localJuri = n;
+            localStorage.setItem(ROLE_STORAGE_KEY, String(n));
+            attachDisconnectHooks(n);
+
+            isLoggingIn = false;
+            changeScreen('juri');
+            requestWakeLock();
+
+            if (document.documentElement.requestFullscreen) {
+                document.documentElement.requestFullscreen().then(() => {
+                    if (screen.orientation && screen.orientation.lock) {
+                        screen.orientation.lock('landscape').catch(() => {});
+                    }
+                }).catch(() => {});
+            }
+
+            updateUI();
+        } catch (err) {
+            isLoggingIn = false;
+            console.error('Gagal masuk juri:', err);
+            showSelectAlert('GAGAL TERHUBUNG KE SERVER');
+        }
+    };
+
+    window.exitJuri = function(forced = false) {
+        if (window.localJuri) {
+            const n = window.localJuri;
+            const jk = 'j' + n;
+
+            clearAllSettleTimers();
+            clearOwnBuffers();
+            releaseWakeLock();
+
+            if (!forced) {
+                cancelDisconnectHooks(n);
+                update(dbRef, {
+                    [`juriStatus/${jk}`]: false,
+                    [`juriSession/${jk}`]: null
+                });
+            }
+
+            window.localJuri = 0;
+            localStorage.removeItem(ROLE_STORAGE_KEY);
+
+            if (screen.orientation && screen.orientation.unlock) {
+                try { screen.orientation.unlock(); } catch (_) {}
+            }
+            if (document.fullscreenElement) {
+                document.exitFullscreen().catch(() => {});
+            }
+            changeScreen('juri-select');
+        }
+    };
+
+    window.sendHitDirect = function(sudut, value) {
+        if (!window.state.isRunning || window.state.var?.active || !window.localJuri || window.localJuri == 0) return;
+
+        // Anti double-tap tak sengaja (< 140 ms)
+        const tapKey = `${sudut}_${value}`;
+        const localTapNow = Date.now();
+        if (lastTapByButton[tapKey] && (localTapNow - lastTapByButton[tapKey] < TAP_DEBOUNCE_MS)) {
+            return;
+        }
+        lastTapByButton[tapKey] = localTapNow;
+
+        if (navigator.vibrate) navigator.vibrate(30);
+
+        const now = serverNow();
+        const juriKey = 'j' + window.localJuri;
+        const babakIdx = (window.state.babak || 1) - 1;
+        const valKey = 'v' + value;
+
+        const histStateKey = `${sudut}_${babakIdx}`;
+        const rawHist = window.state?.[sudut]?.history?.[juriKey]?.[babakIdx];
+        const nextIdx = Math.max(localHistNextIdx[histStateKey] || 0, getMaxNumericKeyPlusOne(rawHist));
+        localHistNextIdx[histStateKey] = nextIdx + 1;
+
+        const updates = {};
+        const lastConf = window.state?.lastConfirmed?.[sudut]?.[valKey];
+
+        if (matchesLateThirdJudge(lastConf, juriKey, now, babakIdx)) {
+            updates[`${sudut}/history/${juriKey}/${babakIdx}/${nextIdx}`] = { v: value, t: now, s: true };
+            const allJks = [...lastConf.jks, juriKey].sort();
+            updates[`lastConfirmed/${sudut}/${valKey}/jks`] = allJks;
+            updates[`lastHit`] = { sudut: sudut, time: now, multiple: allJks, type: value };
+        } else {
+            updates[`${sudut}/history/${juriKey}/${babakIdx}/${nextIdx}`] = { v: value, t: now, s: false };
+            updates[`buffer/${sudut}/${valKey}/${juriKey}`] = now;
+
+            const currentBuffer = window.state?.buffer?.[sudut]?.[valKey] || {};
+            const activeMultiple = [juriKey];
+            ['j1', 'j2', 'j3'].forEach(k => {
+                if (k !== juriKey && currentBuffer[k] > 0 && Math.abs(now - currentBuffer[k]) < HIT_WINDOW_MS) {
+                    activeMultiple.push(k);
+                }
+            });
+            activeMultiple.sort();
+
+            updates[`lastHit`] = { sudut: sudut, time: now, multiple: activeMultiple, type: value };
+        }
+
+        update(dbRef, updates);
+
+        setTimeout(() => {
+            if (window.checkAllBuffers) window.checkAllBuffers();
+            updateUI();
+        }, HIT_WINDOW_MS + 100);
+    };
+
+    window.sendVarVote = function(c) {
+        if (!window.localJuri || window.state.var?.votes?.['j' + window.localJuri]) return;
+        if (navigator.vibrate) navigator.vibrate(40);
+        window.broadcast(`var/votes/j${window.localJuri}`, c);
+    };
+
+    window.updateUI = function() {
+        if (!window.state) return;
+
+        const tStr = (s) => `${Math.floor((s || 0) / 60).toString().padStart(2, '0')}:${((s || 0) % 60).toString().padStart(2, '0')}`;
+        const timerEl = document.getElementById('jr-timer-disp');
+        if (timerEl) timerEl.innerText = tStr(window.state.timer);
+
+        const currentBabak = window.state.babak || 1;
+        const roundBadge = document.getElementById('jr-round-badge');
+        if (roundBadge) roundBadge.innerText = "BABAK " + currentBabak;
+
+        const activeBabakIdx = currentBabak - 1;
+        for (let i = 0; i < 3; i++) {
+            const box = document.getElementById(`hist-box-${i}`);
+            if (box) {
+                if (i === activeBabakIdx) {
+                    box.classList.remove('hidden');
+                    box.classList.add('flex');
+                } else {
+                    box.classList.add('hidden');
+                    box.classList.remove('flex');
+                }
+            }
+        }
+
+        if (window.state.juriStatus) {
+            ['j1', 'j2', 'j3'].forEach(j => {
+                const el = document.getElementById('select-lamp-' + j);
+                if (el) {
+                    el.classList.toggle('juri-lamp-green', !!window.state.juriStatus[j]);
+                    el.classList.toggle('juri-lamp-red', !window.state.juriStatus[j]);
+                }
+            });
+        }
+
+        const matches = window.state.matches;
+        const mb = matches
+            ? (window.state.bertandingIdx >= 0 ? matches[window.state.bertandingIdx] : matches[window.state.idx])
+            : null;
+
+        if (window.localJuri) {
+            const juriKey = 'j' + window.localJuri;
+
+            document.getElementById('jr-role-name').innerText = `JURI ${window.localJuri}`;
+            document.getElementById('jr-partai-info').innerText = mb
+                ? `PARTAI ${mb.p || '-'} / BABAK ${currentBabak} / ${mb.fase || '-'} / ${mb.cat || ''} ${mb.kelas || ''} ${mb.gender || ''}`.toUpperCase()
+                : `BABAK ${currentBabak} / MENUNGGU PARTAI`;
+
+            document.getElementById('jr-b-nama-full').innerText = mb?.b || "BIRU";
+            document.getElementById('jr-b-kont-full').innerText = mb?.kb || "---";
+            document.getElementById('jr-m-nama-full').innerText = mb?.m || "MERAH";
+            document.getElementById('jr-m-kont-full').innerText = mb?.km || "---";
+
+            const isRunning = !!window.state.isRunning && !window.state.var?.active;
+            ['jr-btn-hit-b1', 'jr-btn-hit-b2', 'jr-btn-hit-m1', 'jr-btn-hit-m2'].forEach(btnId => {
+                const btn = document.getElementById(btnId);
+                if (btn) btn.classList.toggle('jr-hit-btn-off', !isRunning);
+            });
+
+            const currentTime = serverNow();
+            const formatHist = (rawHist, isBlue) => {
+                const entries = toEntriesSafe(rawHist);
+                if (entries.length === 0) return '-';
+                return entries.map(([, item]) => {
+                    if (typeof item === 'object' && item !== null) {
+                        if (item.s) {
+                            return `<span class="${isBlue ? 'text-blue-300' : 'text-red-300'} font-black text-[12px] md:text-[14px] drop-shadow-md">${item.v}</span>`;
+                        } else {
+                            if (currentTime - item.t >= HIT_WINDOW_MS) {
+                                return `<span class="${isBlue ? 'text-blue-300/30' : 'text-red-300/30'} line-through decoration-slate-500 decoration-[1.5px]">${item.v}</span>`;
+                            } else {
+                                return `<span class="${isBlue ? 'text-blue-300/80' : 'text-red-300/80'}">${item.v}</span>`;
+                            }
+                        }
+                    } else {
+                        return `<span class="${isBlue ? 'text-blue-300' : 'text-red-300'} font-black text-[12px] md:text-[14px] drop-shadow-md">${item}</span>`;
+                    }
+                }).join('<span class="text-slate-500 font-bold">,</span> ');
+            };
+
+            ['biru', 'merah'].forEach(sudut => {
+                const isBlue = (sudut === 'biru');
+                const histByRound = window.state?.[sudut]?.history?.[juriKey];
+                for (let b = 0; b < 3; b++) {
+                    const el = document.getElementById(`hist-mid-${sudut}-${b}`);
+                    if (el) {
+                        el.innerHTML = histByRound ? formatHist(histByRound[b], isBlue) : '-';
+                    }
+                }
+            });
+
+            const activeScroll = document.getElementById(`hist-scroll-${activeBabakIdx}`);
+            if (activeScroll) {
+                activeScroll.scrollTop = activeScroll.scrollHeight;
+            }
+
+            if (window.state.var && window.state.var.active) {
+                document.getElementById('jr-var-overlay').classList.add('active');
+                document.getElementById('jr-var-header').innerText = mb
+                    ? `Partai ${mb.p || '-'} ${mb.fase || ''} ${mb.kelas || ''} ${mb.cat || ''} ${mb.gender || ''}`.toUpperCase()
+                    : 'VAR';
+                document.getElementById('jr-var-b-name').innerText = mb?.b || "BIRU";
+                document.getElementById('jr-var-b-kont').innerText = mb?.kb || "---";
+                document.getElementById('jr-var-m-name').innerText = mb?.m || "MERAH";
+                document.getElementById('jr-var-m-kont').innerText = mb?.km || "---";
+
+                const v = window.state.var.votes ? window.state.var.votes[juriKey] : null;
+                const container = document.getElementById('jr-vote-container');
+                const varStatus = document.getElementById('jr-var-status');
+
+                ['biru', 'merah', 'kuning'].forEach(c => {
+                    const el = document.getElementById(`jr-vote-${c}`);
+                    if (el) {
+                        el.classList.remove('circle-active', 'jr-vote-selected');
+                        if (v) {
+                            container.classList.add('jr-vote-locked');
+                            if (v === c) el.classList.add('circle-active', 'jr-vote-selected');
+                        } else {
+                            container.classList.remove('jr-vote-locked');
+                        }
+                    }
+                });
+
+                if (varStatus) {
+                    if (v) {
+                        const labelMap = { biru: 'SUDUT BIRU', merah: 'SUDUT MERAH', kuning: 'INVALID' };
+                        const colorMap = {
+                            biru: 'bg-blue-100 text-blue-700 border border-blue-200',
+                            merah: 'bg-red-100 text-red-700 border border-red-200',
+                            kuning: 'bg-amber-100 text-amber-800 border border-amber-200'
+                        };
+                        varStatus.className = `mt-5 py-2.5 px-4 rounded-xl font-black text-[11px] uppercase tracking-wider ${colorMap[v] || 'bg-slate-100 text-slate-700'}`;
+                        varStatus.innerText = `PILIHAN TERKIRIM: ${labelMap[v] || v} (TERKUNCI)`;
+                        varStatus.classList.remove('hidden');
+                    } else {
+                        varStatus.classList.add('hidden');
+                    }
+                }
+            } else {
+                document.getElementById('jr-var-overlay').classList.remove('active');
+            }
+        }
+    };
+</script>
+</body>
+</html>
